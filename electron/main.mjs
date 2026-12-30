@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { app, BrowserWindow, dialog, ipcMain, screen } from 'electron';
@@ -15,6 +17,19 @@ import { WindowDocker } from './window-docker.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.dirname(__dirname);
 
+function resolveAgentWorkingDir() {
+  if (!app.isPackaged) return projectRoot;
+  const dir = path.join(os.homedir(), 'Documents', 'ArtCraft', 'Agents', 'PhotoCraft');
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    return dir;
+  } catch {
+    return os.homedir();
+  }
+}
+
+const agentWorkDir = resolveAgentWorkingDir();
+
 /** @type {BrowserWindow | null} */
 let mainWindow = null;
 /** @type {WindowDocker | null} */
@@ -22,7 +37,7 @@ let windowDocker = null;
 
 const chatStore = new ChatStore();
 const pcBridge = new PhotoCraftBridge();
-const acpManager = new AcpManager({ defaultCwd: projectRoot });
+const acpManager = new AcpManager({ defaultCwd: agentWorkDir });
 const systemGuidance = buildSystemGuidance();
 
 /** @type {Record<'codex' | 'antigravity', any>} */
@@ -210,7 +225,7 @@ async function probeAgentModels(agentId) {
 
   try {
     const res = await acpManager.probeModels(agentId, {
-      cwd: projectRoot,
+      cwd: agentWorkDir,
       guidance: systemGuidance,
       allowedExtraMcps: settings.allowedExtraMcps?.[agentId] || [],
     });
@@ -483,7 +498,7 @@ function registerIpcHandlers() {
           agentId,
           docKey,
           text: fullPrompt,
-          cwd: projectRoot,
+          cwd: agentWorkDir,
           guidance: systemGuidance,
           allowedExtraMcps: settings.allowedExtraMcps?.[agentId] || [],
           modelId: modelId || settings.selectedModelByAgent?.[agentId] || undefined,

@@ -8,7 +8,8 @@
     "dev:vite": "vite --port 5179",
     "build": "vite build",
     "start": "electron .",
-    "dev": "node scripts/dev.mjs"
+    "dev": "node scripts/dev.mjs",
+    "pack:win": "vite build && electron-builder --win portable --x64 --publish never"
   },
   "dependencies": {
     "@agentclientprotocol/codex-acp": "^1.13.1",
@@ -22,7 +23,35 @@
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.4",
     "electron": "^35.0.0",
+    "electron-builder": "^25.1.8",
     "typescript": "^5.7.3",
     "vite": "^6.2.0"
+  },
+  "build": {
+    "appId": "dev.photocraft.ai.companion",
+    "productName": "PhotoCraft AI",
+    "asar": false,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "artifactName": "PhotoCraft-AI-Companion-${version}-x64.exe"
+    }
   }
 }

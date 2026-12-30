@@ -1,0 +1,61 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: TypeScript typecheck
+        run: npx tsc --noEmit
+
+      - name: Build renderer bundle
+        run: npm run build
+
+      - name: Package Windows portable EXE
+        run: npx electron-builder --win portable --x64 --publish never
+
+      - name: Verify EXE output
+        shell: pwsh
+        run: |
+          $exes = Get-ChildItem -Path "release" -Filter "*.exe"
+          if (-not $exes) { throw "No .exe artifact found in release/" }
+          $exes | Select-Object Name, Length | Format-Table -AutoSize
+
+      - name: Upload Actions artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhotoCraft-AI-Companion-win-x64
+          path: release/*.exe
+          retention-days: 30
+
+      - name: Publish to GitHub Release (latest)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $exe = Get-ChildItem -Path "release" -Filter "*.exe" | Select-Object -First 1
+          $tag = "v0.1.0"
+          $exists = gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $exe.FullName --clobber
+          } else {
+            gh release create $tag $exe.FullName --title "PhotoCraft AI Companion $tag" --notes "Windows x64 portable executable built via GitHub Actions."
+          }
